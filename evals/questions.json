@@ -1,0 +1,144 @@
+[
+  {
+    "question": "What was Apple's total net sales in fiscal 2026?",
+    "must_have": [
+      "478,834"
+    ]
+  },
+  {
+    "question": "What was Apple's gross margin in dollars in fiscal 2026?",
+    "must_have": [
+      "233,602"
+    ]
+  },
+  {
+    "question": "How much did Apple spend on research and development in fiscal 2025?",
+    "must_have": [
+      "34,550"
+    ]
+  },
+  {
+    "question": "What was Apple's diluted earnings per share in fiscal 2026?",
+    "must_have": [
+      "8.98"
+    ]
+  },
+  {
+    "question": "What was Microsoft's total revenue in fiscal 2026?",
+    "must_have": [
+      "331,839"
+    ]
+  },
+  {
+    "question": "What was Intelligent Cloud's operating income in fiscal 2026?",
+    "must_have": [
+      "56,972"
+    ]
+  },
+  {
+    "question": "What percentage of Microsoft's fiscal 2026 revenue came from Intelligent Cloud?",
+    "must_have": [
+      "41.5"
+    ]
+  },
+  {
+    "question": "By how much did OpenAI losses reduce Microsoft's net income in fiscal 2025?",
+    "must_have": [
+      "3.6"
+    ]
+  },
+  {
+    "question": "What was NVIDIA's total revenue in fiscal 2026?",
+    "must_have": [
+      [
+        "215,938",
+        "215.9"
+      ]
+    ]
+  },
+  {
+    "question": "How much did NVIDIA spend on research and development in fiscal 2025?",
+    "must_have": [
+      "12,914"
+    ]
+  },
+  {
+    "question": "Compare the revenue growth of Apple, Microsoft and NVIDIA in fiscal 2026.",
+    "must_have": [
+      [
+        "15%",
+        "15.1"
+      ],
+      [
+        "18%",
+        "17.8"
+      ],
+      [
+        "65%",
+        "65.5"
+      ]
+    ]
+  },
+  {
+    "question": "What was Tesla's revenue in fiscal 2026?",
+    "must_have": [
+      "can't find"
+    ]
+  },
+  {
+    "question": "What was NVIDIA's gross margin percentage in fiscal 2026?",
+    "must_have": [
+      [
+        "71.1",
+        "71.07"
+      ]
+    ]
+  },
+  {
+    "question": "What share of its net sales did Apple spend on R&D in fiscal 2026?",
+    "must_have": [
+      [
+        "9.6%",
+        "9.56",
+        "10%"
+      ]
+    ]
+  },
+  {
+    "question": "Which of the three companies had the highest operating income in fiscal 2026?",
+    "must_have": [
+      "Apple",
+      "158,063"
+    ]
+  },
+  {
+    "question": "What was Microsoft's total revenue in fiscal 2024?",
+    "must_have": [
+      "245,122"
+    ]
+  },
+  {
+    "question": "What was Apple's gross margin in dollars in fiscal 2024?",
+    "must_have": [
+      "180,683"
+    ]
+  },
+  {
+    "question": "How fast did Intelligent Cloud revenue grow in fiscal 2026?",
+    "must_have": [
+      "30%"
+    ]
+  },
+  {
+    "question": "What does Item 6 of Apple's fiscal 2026 report say?",
+    "must_have": [
+      "eserved"
+    ]
+  },
+  {
+    "question": "What were Apple's total net sales in fiscal 2023?",
+    "must_have": [
+      "383,285"
+    ]
+  }
+]
