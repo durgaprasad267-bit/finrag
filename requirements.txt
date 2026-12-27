@@ -5,3 +5,6 @@ numpy
 rank-bm25
 requests
 sentence-transformers
+fastapi
+uvicorn
+markdown-it-py

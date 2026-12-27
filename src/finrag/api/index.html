@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FinRAG</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 760px; margin: 40px auto; padding: 0 16px; color: #1c2430; background: #fff; }
+  form { display: flex; gap: 8px; margin: 20px 0; }
+  input { flex: 1; padding: 12px; font-size: 16px; border: 1px solid #b8c0cc; border-radius: 8px; }
+  button { padding: 12px 20px; font-size: 16px; border: 0; border-radius: 8px; background: #14532d; color: white; cursor: pointer; }
+  button:disabled { opacity: 0.5; }
+  table { border-collapse: collapse; margin: 12px 0; }
+  th, td { border: 1px solid #d5dae1; padding: 6px 10px; text-align: left; }
+  h2 { font-size: 18px; margin-top: 40px; }
+  #matches button { margin: 0 8px 8px 0; font-size: 14px; background: #e6eee8; color: #14532d; }
+  #companies, #searches, #job { color: #5a6575; font-size: 14px; }
+</style>
+</head>
+<body>
+<h1>FinRAG</h1>
+<p>Ask a question about a company's 10-K reports.</p>
+<div id="companies"></div>
+<form id="form">
+  <input id="question" aria-label="Your question" minlength="3" maxlength="500" required
+         placeholder="What was Tesla's total revenue in fiscal 2025?">
+  <button id="button">Ask</button>
+</form>
+<div id="answer" aria-live="polite"></div>
+<p id="searches"></p>
+
+<h2>Add a company</h2>
+<form id="find">
+  <input id="name" aria-label="Company name" minlength="2" maxlength="80" required placeholder="Alphabet">
+  <button>Find</button>
+</form>
+<div id="matches"></div>
+<p id="job" aria-live="polite"></p>
+
+<script>
+// A short way to find a part of the page by its id
+const $ = id => document.getElementById(id);
+
+// Ask the API which companies it has, and show them
+async function showCompanies() {
+  const response = await fetch("companies");
+  const reports = await response.json();
+  $("companies").textContent = "Available: " + Object.entries(reports)
+    .map(([ticker, years]) => `${ticker} (${years[0]} to ${years.at(-1)})`).join(", ");
+}
+
+// When someone presses Ask: send the question, wait, show the answer
+$("form").addEventListener("submit", async event => {
+  event.preventDefault();
+  $("button").disabled = true;
+  $("answer").textContent = "Reading the reports...";
+  $("searches").textContent = "";
+  try {
+    const response = await fetch("ask", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({question: $("question").value})
+    });
+    if (!response.ok) throw new Error("status " + response.status);
+    const data = await response.json();
+    $("answer").innerHTML = data.html;
+    $("searches").textContent = "Searched: " + (data.searches
+      .map(s => `${s.ticker} ${s.fiscal_year} "${s.query}"`).join(", ") || "nothing");
+  } catch (error) {
+    $("answer").textContent = "Something went wrong. Please try again. (" + error.message + ")";
+  }
+  $("button").disabled = false;
+});
+
+// When someone presses Find: show the matches as buttons, so they pick the right one
+$("find").addEventListener("submit", async event => {
+  event.preventDefault();
+  $("matches").replaceChildren();
+  $("job").textContent = "Looking...";
+  try {
+    const response = await fetch("find?name=" + encodeURIComponent($("name").value));
+    if (!response.ok) throw new Error("status " + response.status);
+    const matches = await response.json();
+    $("job").textContent = matches.length ? "Which one do you mean?" : "No company found. Try its official name.";
+    for (const company of matches) {
+      const button = document.createElement("button");
+      button.textContent = `${company.name} (${company.ticker})`;
+      button.onclick = () => addCompany(company.ticker);
+      $("matches").append(button);
+    }
+  } catch (error) {
+    $("job").textContent = "Something went wrong. Please try again. (" + error.message + ")";
+  }
+});
+
+// Start adding a company, then watch the job
+async function addCompany(ticker) {
+  $("matches").replaceChildren();
+  try {
+    const response = await fetch("companies", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({ticker: ticker})
+    });
+    const data = await response.json();
+    $("job").textContent = response.ok ? data.message : data.detail;
+    if (response.ok) watchJob();
+  } catch (error) {
+    $("job").textContent = "Something went wrong. Please try again. (" + error.message + ")";
+  }
+}
+
+// Every 3 seconds, ask if the job has finished
+async function watchJob() {
+  try {
+    const job = await (await fetch("job")).json();
+    $("job").textContent = job.message;
+    if (job.status !== "working") return showCompanies();
+  } catch (error) {
+    $("job").textContent = "Lost contact for a moment. Trying again...";
+  }
+  setTimeout(watchJob, 3000);
+}
+
+showCompanies();
+</script>
+</body>
+</html>

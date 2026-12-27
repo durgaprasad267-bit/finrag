@@ -34,7 +34,15 @@ between runs, so scores can too.
     python scripts/build_index.py
     python scripts/ask.py "Compare the revenue growth of Apple, Microsoft and NVIDIA in fiscal 2026."
 
-## Add a company
+## Web app
+
+Build the index first, then start the server and open http://localhost:8000:
+
+    uvicorn finrag.api.app:app --app-dir src
+
+Ask questions on the page, or type a company name to fetch and add its 10-K reports.
+
+## Add a company from Python
 
 Build the index first. Then run this in Python from the project folder, with `src` on your PYTHONPATH:
 
