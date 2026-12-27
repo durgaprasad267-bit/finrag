@@ -3,43 +3,50 @@
     "question": "What was Apple's total net sales in fiscal 2026?",
     "must_have": [
       "478,834"
-    ]
+    ],
+    "skill": "lookup"
   },
   {
     "question": "What was Apple's gross margin in dollars in fiscal 2026?",
     "must_have": [
       "233,602"
-    ]
+    ],
+    "skill": "lookup"
   },
   {
     "question": "How much did Apple spend on research and development in fiscal 2025?",
     "must_have": [
       "34,550"
-    ]
+    ],
+    "skill": "lookup"
   },
   {
     "question": "What was Apple's diluted earnings per share in fiscal 2026?",
     "must_have": [
       "8.98"
-    ]
+    ],
+    "skill": "lookup"
   },
   {
     "question": "What was Microsoft's total revenue in fiscal 2026?",
     "must_have": [
       "331,839"
-    ]
+    ],
+    "skill": "lookup"
   },
   {
     "question": "What was Intelligent Cloud's operating income in fiscal 2026?",
     "must_have": [
       "56,972"
-    ]
+    ],
+    "skill": "lookup"
   },
   {
     "question": "What percentage of Microsoft's fiscal 2026 revenue came from Intelligent Cloud?",
     "must_have": [
       "41.5"
-    ]
+    ],
+    "skill": "multi-hop"
   },
   {
     "question": "By how much did OpenAI losses reduce Microsoft's net income in fiscal 2025?",
@@ -48,7 +55,8 @@
         "3.6",
         "3,620"
       ]
-    ]
+    ],
+    "skill": "lookup"
   },
   {
     "question": "What was NVIDIA's total revenue in fiscal 2026?",
@@ -57,13 +65,15 @@
         "215,938",
         "215.9"
       ]
-    ]
+    ],
+    "skill": "lookup"
   },
   {
     "question": "How much did NVIDIA spend on research and development in fiscal 2025?",
     "must_have": [
       "12,914"
-    ]
+    ],
+    "skill": "lookup"
   },
   {
     "question": "Compare the revenue growth of Apple, Microsoft and NVIDIA in fiscal 2026.",
@@ -80,13 +90,15 @@
         "65%",
         "65.5"
       ]
-    ]
+    ],
+    "skill": "multi-hop"
   },
   {
     "question": "What was Tesla's revenue in fiscal 2026?",
     "must_have": [
       "can't find"
-    ]
+    ],
+    "skill": "hallucination"
   },
   {
     "question": "What was NVIDIA's gross margin percentage in fiscal 2026?",
@@ -95,7 +107,8 @@
         "71.1",
         "71.07"
       ]
-    ]
+    ],
+    "skill": "lookup"
   },
   {
     "question": "What share of its net sales did Apple spend on R&D in fiscal 2026?",
@@ -105,44 +118,51 @@
         "9.56",
         "10%"
       ]
-    ]
+    ],
+    "skill": "multi-hop"
   },
   {
     "question": "Which had the highest operating income in fiscal 2026: Apple, Microsoft or NVIDIA?",
     "must_have": [
       "Apple",
       "158,063"
-    ]
+    ],
+    "skill": "multi-hop"
   },
   {
     "question": "What was Microsoft's total revenue in fiscal 2024?",
     "must_have": [
       "245,122"
-    ]
+    ],
+    "skill": "lookup"
   },
   {
     "question": "What was Apple's gross margin in dollars in fiscal 2024?",
     "must_have": [
       "180,683"
-    ]
+    ],
+    "skill": "lookup"
   },
   {
     "question": "How fast did Intelligent Cloud revenue grow in fiscal 2026?",
     "must_have": [
       "30%"
-    ]
+    ],
+    "skill": "lookup"
   },
   {
     "question": "What does Item 6 of Apple's fiscal 2026 report say?",
     "must_have": [
       "eserved"
-    ]
+    ],
+    "skill": "lookup"
   },
   {
     "question": "What were Apple's total net sales in fiscal 2023?",
     "must_have": [
       "383,285"
-    ]
+    ],
+    "skill": "lookup"
   },
   {
     "question": "What was Tesla's total revenue in fiscal 2025?",
@@ -151,7 +171,8 @@
         "94,827",
         "94.8"
       ]
-    ]
+    ],
+    "skill": "lookup"
   },
   {
     "question": "What was Tesla's energy generation and storage revenue in fiscal 2025?",
@@ -161,6 +182,106 @@
         "12.8",
         "12.77"
       ]
-    ]
+    ],
+    "skill": "lookup"
+  },
+  {
+    "skill": "multi-hop",
+    "must_have": [
+      [
+        "77.3",
+        "77.25",
+        "77.2",
+        "77%"
+      ]
+    ],
+    "question": "What share of its fiscal 2026 net income did Apple return through dividends and buybacks?"
+  },
+  {
+    "skill": "multi-hop",
+    "must_have": [
+      [
+        "15%",
+        "15.1"
+      ],
+      [
+        "2.9",
+        "3%"
+      ]
+    ],
+    "question": "Compare the revenue growth of Alphabet and Tesla in fiscal 2025."
+  },
+  {
+    "skill": "multi-hop",
+    "must_have": [
+      [
+        "52,818",
+        "52.8"
+      ]
+    ],
+    "question": "By how many dollars did Alphabet's revenue grow in fiscal 2025?"
+  },
+  {
+    "skill": "hallucination",
+    "must_have": [
+      [
+        "can't find",
+        "cannot find",
+        "couldn't find",
+        "don't have",
+        "can't predict"
+      ]
+    ],
+    "question": "What was Amazon's total revenue in fiscal 2025?"
+  },
+  {
+    "skill": "hallucination",
+    "must_have": [
+      [
+        "can't find",
+        "cannot find",
+        "couldn't find",
+        "don't have",
+        "can't predict"
+      ]
+    ],
+    "question": "What were Apple's total net sales in fiscal 2015?"
+  },
+  {
+    "skill": "hallucination",
+    "must_have": [
+      [
+        "can't find",
+        "cannot find",
+        "couldn't find",
+        "don't have",
+        "can't predict"
+      ]
+    ],
+    "question": "What will Tesla's revenue be in fiscal 2030?"
+  },
+  {
+    "skill": "hallucination",
+    "must_have": [
+      [
+        "rose",
+        "grew",
+        "increase",
+        "up 15"
+      ]
+    ],
+    "question": "Why did Apple's total net sales fall in fiscal 2026?"
+  },
+  {
+    "skill": "hallucination",
+    "must_have": [
+      [
+        "fell",
+        "decrease",
+        "decline",
+        "down"
+      ]
+    ],
+    "question": "Why did Tesla's total revenue grow in fiscal 2025?"
   }
 ]

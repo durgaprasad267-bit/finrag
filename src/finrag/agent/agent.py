@@ -67,7 +67,7 @@ def run_agent(client, index, reranker, question, max_turns=10):
     steps = []
     for _ in range(max_turns):
         response = client.beta.messages.create(
-            model=MODEL, max_tokens=16000, system=system, tools=tools,
+            model=MODEL, max_tokens=16000, cache_control={"type": "ephemeral"}, system=system, tools=tools,
             output_config={"effort": "medium"},
             betas=["server-side-fallback-2026-07-01"], fallbacks="default",
             messages=messages)

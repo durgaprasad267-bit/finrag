@@ -27,6 +27,7 @@
   <button id="button">Ask</button>
 </form>
 <div id="answer" aria-live="polite"></div>
+<p id="check"></p>
 <p id="searches"></p>
 
 <h2>Add a company</h2>
@@ -49,12 +50,23 @@ async function showCompanies() {
     .map(([ticker, years]) => `${ticker} (${years[0]} to ${years.at(-1)})`).join(", ");
 }
 
+// Turn the check result into one line
+function describeCheck(check) {
+  const problems = [];
+  if (check.bad_citations.length) problems.push("citations not found: " + check.bad_citations.join(", "));
+  if (check.untraced_figures.length) problems.push("figures not traced to a cited source: " + check.untraced_figures.join(", "));
+  if (problems.length) return "⚠️ Check this answer yourself. " + problems.join("; ");
+  if (!check.citations && !check.figures) return "";
+  return `✅ Traced to the reports: ${check.figures} figures, ${check.citations} citations`;
+}
+
 // When someone presses Ask: send the question, wait, show the answer
 $("form").addEventListener("submit", async event => {
   event.preventDefault();
   $("button").disabled = true;
   $("answer").textContent = "Reading the reports...";
   $("searches").textContent = "";
+  $("check").textContent = "";
   try {
     const response = await fetch("ask", {
       method: "POST",
@@ -64,6 +76,7 @@ $("form").addEventListener("submit", async event => {
     if (!response.ok) throw new Error("status " + response.status);
     const data = await response.json();
     $("answer").innerHTML = data.html;
+    $("check").textContent = describeCheck(data.check);
     $("searches").textContent = "Searched: " + (data.searches
       .map(s => `${s.ticker} ${s.fiscal_year} "${s.query}"`).join(", ") || "nothing");
   } catch (error) {

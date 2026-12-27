@@ -21,10 +21,21 @@ Other companies that file 10-Ks with the SEC can be added by name.
 | Hybrid and re-ranked results combined | 10 of 12 |
 | Agent, on a larger and harder exam | 19 of 20 |
 | Agent, after adding Tesla (two runs) | 21 and 22 of 22 |
+| Agent, with multi-hop and trick questions added (one run) | 30 of 30 |
 
 Scoring checks that the expected text appears in the answer. Both agent misses were correct figures
 written in another form, such as "$3,620 million" instead of "$3.6 billion". Answers vary a little
 between runs, so scores can too.
+
+## Fact checking
+
+Plain Python checks every answer, with no extra LLM call. Each cited chunk must have been retrieved,
+and each figure must appear in a cited chunk or a calculator result. The web page shows a tick or a warning.
+This proves that a figure is in the evidence, not that it is the right figure for the question.
+
+The exam has 30 questions in three groups: lookup (17), multi-hop (7) and hallucination (6), which covers
+missing data and false claims. All 30 answers passed this check too. The exam is small and self-written,
+so a full score means it needs harder questions, not that the system is always right.
 
 ## Run it
 

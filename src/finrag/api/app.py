@@ -15,6 +15,7 @@ from finrag.index.add import add_company
 from finrag.ingest.companies import find_company, load_companies
 from finrag.retrieve.rerank import load_reranker
 from finrag.retrieve.search import MODEL_NAME, load_index
+from finrag.verify import check_answer
 
 state = {}
 adding = threading.Lock()  # a key that only one "add a company" job can hold
@@ -54,14 +55,15 @@ def companies():
 
 @app.post("/ask")
 def ask(body: Question):
-    """Answer one question, and show which reports were searched."""
+    """Answer one question, check it, and show which reports were searched."""
     try:
         answer, steps = run_agent(state["client"], state["index"], state["reranker"],
                                   body.question, max_turns=20)
     except anthropic.APIError:
         raise HTTPException(status_code=502, detail="The AI service had a problem. Please try again.")
     searches = [args for name, args, _ in steps if name == "search_reports"]
-    return {"answer": answer, "html": markdown.render(answer), "searches": searches}
+    return {"answer": answer, "html": markdown.render(answer), "searches": searches,
+            "check": check_answer(answer, steps)}
 
 @app.get("/find")
 def find(name: str):
