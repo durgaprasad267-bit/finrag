@@ -44,7 +44,10 @@
   {
     "question": "By how much did OpenAI losses reduce Microsoft's net income in fiscal 2025?",
     "must_have": [
-      "3.6"
+      [
+        "3.6",
+        "3,620"
+      ]
     ]
   },
   {
@@ -105,7 +108,7 @@
     ]
   },
   {
-    "question": "Which of the three companies had the highest operating income in fiscal 2026?",
+    "question": "Which had the highest operating income in fiscal 2026: Apple, Microsoft or NVIDIA?",
     "must_have": [
       "Apple",
       "158,063"
@@ -139,6 +142,25 @@
     "question": "What were Apple's total net sales in fiscal 2023?",
     "must_have": [
       "383,285"
+    ]
+  },
+  {
+    "question": "What was Tesla's total revenue in fiscal 2025?",
+    "must_have": [
+      [
+        "94,827",
+        "94.8"
+      ]
+    ]
+  },
+  {
+    "question": "What was Tesla's energy generation and storage revenue in fiscal 2025?",
+    "must_have": [
+      [
+        "12,771",
+        "12.8",
+        "12.77"
+      ]
     ]
   }
 ]

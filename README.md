@@ -1,7 +1,8 @@
 # FinRAG
 
-An agentic RAG system that answers questions about Apple, Microsoft and NVIDIA 10-K reports
-(fiscal years 2024 to 2026) and cites its sources.
+An agentic RAG system that answers questions about company 10-K reports and cites its sources.
+Tested on Apple, Microsoft and NVIDIA (fiscal years 2024 to 2026) and Tesla (2023 to 2025).
+Other companies that file 10-Ks with the SEC can be added by name.
 
 ## How it works
 
@@ -10,6 +11,7 @@ An agentic RAG system that answers questions about Apple, Microsoft and NVIDIA 1
 2. **Index:** makes token-sized chunks with company and year metadata, embedded with bge-small-en-v1.5.
 3. **Retrieve:** hybrid search (embeddings + BM25, joined with Reciprocal Rank Fusion) plus a cross-encoder re-ranker.
 4. **Agent:** Claude chooses the company and year, searches as often as it needs, uses a calculator, and cites its sources.
+5. **Add a company:** looks up the name in the SEC's company list, then embeds only the new reports.
 
 ## Results
 
@@ -18,9 +20,11 @@ An agentic RAG system that answers questions about Apple, Microsoft and NVIDIA 1
 | Basic RAG | 9 of 12 |
 | Hybrid and re-ranked results combined | 10 of 12 |
 | Agent, on a larger and harder exam | 19 of 20 |
+| Agent, after adding Tesla (two runs) | 21 and 22 of 22 |
 
-Scoring checks that the expected text appears in the answer. The one miss was a correct figure
-written in rounded form.
+Scoring checks that the expected text appears in the answer. Both agent misses were correct figures
+written in another form, such as "$3,620 million" instead of "$3.6 billion". Answers vary a little
+between runs, so scores can too.
 
 ## Run it
 
@@ -29,6 +33,21 @@ written in rounded form.
     export ANTHROPIC_API_KEY="..."
     python scripts/build_index.py
     python scripts/ask.py "Compare the revenue growth of Apple, Microsoft and NVIDIA in fiscal 2026."
+
+## Add a company
+
+Build the index first. Then run this in Python from the project folder, with `src` on your PYTHONPATH:
+
+    import os
+    from sentence_transformers import SentenceTransformer
+    from finrag.index.add import add_company
+    from finrag.ingest.companies import find_company, load_companies
+    from finrag.retrieve.search import MODEL_NAME
+
+    user_agent = os.environ["SEC_USER_AGENT"]
+    matches = find_company("Tesla", load_companies(user_agent))
+    print(matches)  # check that the first match is the company you want
+    add_company(matches[0], SentenceTransformer(MODEL_NAME), user_agent)
 
 ## Known limits
 
