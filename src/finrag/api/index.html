@@ -4,138 +4,638 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FinRAG</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <style>
-  body { font-family: system-ui, sans-serif; max-width: 760px; margin: 40px auto; padding: 0 16px; color: #1c2430; background: #fff; }
-  form { display: flex; gap: 8px; margin: 20px 0; }
-  input { flex: 1; padding: 12px; font-size: 16px; border: 1px solid #b8c0cc; border-radius: 8px; }
-  button { padding: 12px 20px; font-size: 16px; border: 0; border-radius: 8px; background: #14532d; color: white; cursor: pointer; }
-  button:disabled { opacity: 0.5; }
-  table { border-collapse: collapse; margin: 12px 0; }
-  th, td { border: 1px solid #d5dae1; padding: 6px 10px; text-align: left; }
-  h2 { font-size: 18px; margin-top: 40px; }
-  #matches button { margin: 0 8px 8px 0; font-size: 14px; background: #e6eee8; color: #14532d; }
-  #companies, #searches, #job { color: #5a6575; font-size: 14px; }
+  /* Colours: light-dark(light theme, dark theme) */
+  :root {
+    color-scheme: light dark;
+    --page: light-dark(#f5f5f7, #000000);
+    --card: light-dark(#ffffff, #1d1d1f);
+    --soft: light-dark(#f5f5f7, #2c2c2e);
+    --ink: light-dark(#1d1d1f, #f5f5f7);
+    --quiet: light-dark(#6e6e73, #a1a1a6);
+    --line: light-dark(#d2d2d7, #424245);
+    --blue: light-dark(#0071e3, #0071e3);
+    --link: light-dark(#0066cc, #2997ff);
+    --mark: #ffe066;
+    --warn: light-dark(#b64400, #ffb27a);
+    --warn-soft: light-dark(#fff4ea, #3a2413);
+  }
+  * { box-sizing: border-box; min-width: 0; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; margin: 0; }
+  body { display: grid; grid-template-columns: 280px minmax(0, 1fr); background: var(--page); color: var(--ink);
+         font: 16px/1.6 -apple-system, "SF Pro Text", Inter, system-ui, sans-serif; }
+  body.reading { grid-template-columns: 280px minmax(0, 1fr) minmax(340px, 38%); }
+  button, input, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  button:disabled { cursor: default; }
+  :focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
+
+  /* Left side: companies and earlier questions */
+  #side { position: relative; z-index: 1; background: var(--card); border-right: 1px solid var(--line); padding: 24px 16px; overflow-y: auto; }
+  #side h2 { font-size: 14px; font-weight: 600; margin: 28px 8px 6px; color: var(--quiet); }
+  #home { font-size: 24px; font-weight: 700; letter-spacing: -.02em; background: none; border: 0; padding: 4px 8px; }
+  .row { display: block; width: 100%; min-height: 44px; padding: 8px; border: 0; border-radius: 8px; background: none; text-align: left; line-height: 1.35; }
+  .row:hover:not(:disabled):not([aria-pressed=true]) { background: var(--soft); }
+  .row[aria-pressed=true] { background: var(--blue); color: #fff; }
+  .row[aria-pressed=true] small { color: #fff; }
+  .row small { display: block; font-size: 13px; color: var(--quiet); }
+  #recent .row { font-size: 14px; }
+  #find { display: flex; gap: 6px; padding: 0 8px; }
+  #find input { flex: 1; height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); }
+  #find input::placeholder { color: var(--quiet); }
+  #find button, #clear { border: 0; border-radius: 22px; padding: 0 16px; background: var(--soft); color: var(--link); min-height: 44px; }
+  #clear { background: none; font-size: 14px; padding: 0 8px; text-decoration: underline; color: var(--quiet); }
+  #job { margin: 8px; font-size: 14px; }
+  .bar { height: 4px; margin: 0 8px; border-radius: 2px; overflow: hidden; background: var(--line); }
+  .bar::after { content: ""; display: block; width: 35%; height: 100%; background: var(--blue); animation: slide 1.6s ease-in-out infinite alternate; }
+  @keyframes slide { to { transform: translateX(186%); } }
+
+  /* Middle: the question and its answer, as white cards on a plain background */
+  main { position: relative; z-index: 1; overflow-y: auto; padding: 40px clamp(16px, 4vw, 56px) 64px; }
+  main > * { max-width: 720px; margin-inline: auto; }
+  h1 { font-size: clamp(30px, 4vw, 44px); line-height: 1.08; letter-spacing: -.03em; font-weight: 700; margin-top: 8px; margin-bottom: 12px; text-wrap: balance; }
+  .intro { color: var(--ink); font-size: 19px; margin-top: 0; margin-bottom: 28px; }
+  #menu { display: none; }
+  #form { display: flex; align-items: flex-end; gap: 8px; padding: 8px; border: 1px solid var(--line); border-radius: 30px; background: var(--card); }
+  #question { flex: 1; min-height: 44px; max-height: 160px; padding: 9px 14px; border: 0; outline: 0; resize: none; field-sizing: content; background: none; font-size: 17px; }
+  #form:focus-within { border-color: var(--blue); outline: 3px solid color-mix(in srgb, var(--blue) 25%, transparent); }
+  #ask { min-width: 84px; height: 44px; padding: 0 18px; border: 0; border-radius: 22px; background: var(--blue); color: #fff; font-weight: 600; font-variant-numeric: tabular-nums; }
+  #ask:disabled { opacity: .65; }
+  .hint { font-size: 14px; color: var(--quiet); margin: 10px 0 0; }
+  #ask-box, #examples, #waiting, #result { padding: 24px clamp(16px, 3vw, 32px); border-radius: 18px; background: var(--card); box-shadow: 0 4px 24px #0000001a; }
+  #examples { margin-top: 16px; }
+  #examples h2 { font-size: 16px; margin: 0 0 4px; }
+  .example { display: block; color: var(--link); width: 100%; padding: 14px 0; border: 0; border-top: 1px solid var(--line); background: none; text-align: left; font-size: 17px; line-height: 1.4; }
+  .example:hover { color: var(--link); }
+
+  #notice { margin: 16px 0 0; padding: 14px 16px; border-radius: 10px; background: var(--warn-soft); color: var(--warn); }
+  #waiting { margin-top: 16px; color: var(--quiet); }
+  #waiting p { margin: 0 0 16px; }
+  #waiting i { display: block; height: 14px; margin: 12px 0; border-radius: 4px; background: var(--soft); animation: breathe 1.2s ease-in-out infinite alternate; }
+  @keyframes breathe { to { background: var(--line); } }
+
+  #result { margin-top: 16px; }
+  #asked { font-size: 26px; line-height: 1.25; letter-spacing: -.02em; margin: 0 0 16px; text-wrap: balance; outline: 0; }
+  #answer { font-size: 17px; overflow-x: auto; }
+  #answer table { border-collapse: collapse; margin: 16px 0; font-variant-numeric: tabular-nums; }
+  #answer th, #answer td { padding: 9px 20px 9px 0; border-bottom: 1px solid var(--line); text-align: left; }
+  #answer th { font-size: 14px; color: var(--quiet); }
+  .cite { min-width: 24px; height: 24px; margin: 0 2px; padding: 0 6px; border: 0; border-radius: 12px; background: var(--soft); color: var(--link); font-size: 13px; font-weight: 700; vertical-align: 2px; line-height: 24px; }
+  .cite:hover, .cite.open { background: var(--blue); color: #fff; }
+
+  #check { margin: 20px 0; padding: 12px 16px; border-radius: 10px; background: var(--soft); }
+  #check.bad { background: var(--warn-soft); color: var(--warn); }
+  summary { cursor: pointer; font-weight: 600; min-height: 28px; }
+  #check p { margin: 6px 0 0; font-size: 15px; }
+  #result h3 { font-size: 16px; margin: 28px 0 4px; }
+  .source { display: flex; gap: 12px; align-items: center; width: 100%; padding: 10px 8px; border: 0; border-top: 1px solid var(--line); background: none; text-align: left; line-height: 1.4; }
+  .source:hover, .source.open { background: var(--soft); }
+  .source b { flex: none; width: 26px; text-align: center; border-radius: 13px; background: var(--soft); color: var(--link); font-size: 13px; line-height: 26px; }
+  .source.open b { background: var(--blue); color: #fff; }
+  .source small { display: block; font-size: 14px; color: var(--quiet); }
+  #how { margin-top: 24px; padding-top: 14px; border-top: 1px solid var(--line); }
+  #how ol { padding-left: 22px; font-size: 15px; }
+  #how li { margin: 8px 0; overflow-wrap: anywhere; }
+  #copy { margin-top: 12px; min-height: 44px; padding: 0 16px; border: 1px solid var(--link); border-radius: 22px; background: none; color: var(--link); }
+
+  /* Right side: the evidence panel */
+  #evidence { position: relative; z-index: 1; overflow-y: auto; padding: 24px clamp(16px, 2.4vw, 32px) 48px; background: var(--card); border-left: 1px solid var(--line); }
+  #evidence header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  #evidence h2 { font-size: 20px; line-height: 1.25; margin: 6px 0 2px; }
+  #evidence header p { margin: 0; font-size: 14px; color: var(--quiet); }
+  #close { flex: none; width: 44px; height: 44px; border: 0; border-radius: 8px; background: none; font-size: 26px; line-height: 1; }
+  #close:hover { background: var(--line); }
+  #passage { margin-top: 18px; font-size: 16px; overflow-wrap: anywhere; }
+  #passage .scroll { overflow-x: auto; margin: 14px 0; }
+  #passage table { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums lining-nums; }
+  #passage th, #passage td { padding: 7px 0 7px 14px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+  #passage tr > :first-child { padding-left: 0; text-align: left; white-space: normal; overflow-wrap: normal; min-width: 130px; }
+  mark { background: var(--mark); color: #1d1d1f; padding: 1px 4px; border-radius: 3px; }
+  .key { margin-top: 20px; font-size: 14px; color: var(--quiet); }
+
+  /* Tablets: the evidence panel slides over the page. Phones: so do the companies. */
+  @media (max-width: 1150px) {
+    body.reading { grid-template-columns: 280px minmax(0, 1fr); }
+    #evidence { position: fixed; inset: 0 0 0 auto; width: min(480px, 100%); z-index: 2; box-shadow: 0 0 0 100vmax #0007; }
+  }
+  @media (max-width: 760px) {
+    body, body.reading { grid-template-columns: minmax(0, 1fr); }
+    #side { display: none; position: fixed; inset: 0; z-index: 2; }
+    body.menu #side { display: block; }
+    #menu { display: block; min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 22px; background: var(--card); margin: 0 0 12px; }
+    main { padding: 16px 12px 48px; }
+    #answer { font-size: 16px; }
+    #answer th, #answer td { padding-right: 10px; }
+  }
+  #hide-menu { display: none; }
+  @media (max-width: 760px) { #hide-menu { display: block; float: right; min-height: 44px; border: 0; background: none; text-decoration: underline; } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
 </style>
 </head>
 <body>
-<h1>FinRAG</h1>
-<p>Ask a question about a company's 10-K reports.</p>
-<div id="companies"></div>
-<form id="form">
-  <input id="question" aria-label="Your question" minlength="3" maxlength="500" required
-         placeholder="What was Tesla's total revenue in fiscal 2025?">
-  <button id="button">Ask</button>
-</form>
-<div id="answer" aria-live="polite"></div>
-<p id="check"></p>
-<p id="searches"></p>
 
-<h2>Add a company</h2>
-<form id="find">
-  <input id="name" aria-label="Company name" minlength="2" maxlength="80" required placeholder="Alphabet">
-  <button>Find</button>
-</form>
-<div id="matches"></div>
-<p id="job" aria-live="polite"></p>
+
+<aside id="side" aria-label="Companies and earlier questions">
+  <button id="hide-menu">Close</button>
+  <button id="home" title="Ask a new question">FinRAG</button>
+
+  <h2>Companies</h2>
+  <div id="companies"></div>
+
+  <h2><label for="name">Add a company</label></h2>
+  <form id="find">
+    <input id="name" minlength="2" maxlength="80" required placeholder="Name or ticker" autocomplete="off">
+    <button>Find</button>
+  </form>
+  <p id="job" aria-live="polite" hidden></p>
+  <div id="bar" class="bar" hidden></div>
+  <div id="matches"></div>
+
+  <div id="history" hidden>
+    <h2>Your questions</h2>
+    <div id="recent"></div>
+    <button id="clear">Clear this list</button>
+  </div>
+</aside>
+
+<main>
+  <button id="menu">Companies and questions</button>
+  <section id="ask-box">
+  <div id="welcome">
+    <h1>Ask a company’s annual report</h1>
+    <p class="intro">Every answer shows the exact passage it came from, so you can check it yourself.</p>
+  </div>
+
+  <form id="form">
+    <textarea id="question" rows="1" aria-label="Your question" minlength="3" maxlength="500" required
+              placeholder="Revenue, profit, risks..."></textarea>
+    <button id="ask">Ask</button>
+  </form>
+  <p class="hint">Each question is answered on its own, so name the company and the year.</p>
+
+  <p id="notice" role="alert" hidden></p>
+  </section>
+
+  <section id="examples">
+    <h2 id="examples-title"></h2>
+    <div id="example-list"></div>
+  </section>
+
+  <div id="waiting" role="status" hidden>
+    <p>Searching the reports and checking the figures. This can take a minute.</p>
+    <i style="width: 92%"></i><i style="width: 78%"></i><i style="width: 85%"></i><i style="width: 40%"></i>
+  </div>
+
+  <article id="result" hidden>
+    <h2 id="asked" tabindex="-1"></h2>
+    <div id="answer"></div>
+    <details id="check"><summary id="check-title"></summary><p id="check-text"></p></details>
+    <div id="source-box"><h3>Sources</h3><div id="sources"></div></div>
+    <details id="how"><summary id="how-title"></summary><ol id="steps"></ol></details>
+    <button id="copy">Copy answer</button>
+  </article>
+</main>
+
+<aside id="evidence" aria-label="Source passage" hidden>
+  <header>
+    <div><h2 id="source-title"></h2><p id="source-id"></p></div>
+    <button id="close" aria-label="Close the source passage">×</button>
+  </header>
+  <div id="passage"></div>
+  <p class="key"><mark>Yellow</mark> marks figures that also appear in the answer.</p>
+</aside>
 
 <script>
+// ---------- Small helpers ----------
+
 // A short way to find a part of the page by its id
 const $ = id => document.getElementById(id);
 
-// Ask the API which companies it has, and show them
+// Make a new element, such as make("p", "Hello")
+function make(tag, text = "", className = "") {
+  const element = document.createElement(tag);
+  element.textContent = text;
+  element.className = className;
+  return element;
+}
+
+// Call the API. If it says no, stop with the API's own message.
+async function callApi(path, body) {
+  const options = body && {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify(body)
+  };
+  let response;
+  try {
+    response = await fetch(path, options);
+  } catch {
+    throw new Error("Can't reach FinRAG. Check that its server is still running, then try again.");
+  }
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {     // this includes the daily limit: show its message
+    throw new Error(typeof data.detail === "string" ? data.detail : "Something went wrong. Please try again.");
+  }
+  return data;
+}
+
+// "MICROSOFT CORP" becomes "Microsoft"
+function shortName(name) {
+  name = name.replace(/,? (inc|corp|co|ltd|plc|corporation|company)\b.*$/i, "");
+  return name.replace(/\b[A-Z]{7,}\b/g, word => word[0] + word.slice(1).toLowerCase());
+}
+
+// ---------- What the page remembers ----------
+
+let companies = [];     // what we can ask about
+let current = null;     // the question and answer on the screen
+let lastClicked = null; // where to put the keyboard focus back after closing the evidence
+let earlier = [];       // earlier answers, kept in this browser so a reload doesn't lose them
+try { earlier = JSON.parse(localStorage.getItem("finrag-answers")) || []; } catch {}
+
+function saveEarlier() {
+  try { localStorage.setItem("finrag-answers", JSON.stringify(earlier)); } catch {}
+  showEarlier();
+}
+
+// ---------- Companies and example questions ----------
+
 async function showCompanies() {
-  const response = await fetch("companies");
-  const reports = await response.json();
-  $("companies").textContent = "Available: " + Object.entries(reports)
-    .map(([ticker, years]) => `${ticker} (${years[0]} to ${years.at(-1)})`).join(", ");
+  try {
+    companies = await callApi("companies");
+  } catch (error) {
+    return showNotice(error.message);
+  }
+  $("companies").replaceChildren(...companies.map(company => {
+    const button = make("button", shortName(company.name), "row");
+    const first = company.years[0], last = company.years.at(-1);
+    button.append(make("small", `${company.ticker}, fiscal ${first === last ? last : first + " to " + last}`));
+    button.dataset.ticker = company.ticker;
+    button.onclick = () => showHome(company);
+    return button;
+  }));
+  showExamples();
 }
 
-// Turn the check result into one line
-function describeCheck(check) {
-  const problems = [];
-  if (check.bad_citations.length) problems.push("citations not found: " + check.bad_citations.join(", "));
-  if (check.untraced_figures.length) problems.push("figures not traced to a cited source: " + check.untraced_figures.join(", "));
-  if (problems.length) return "⚠️ Check this answer yourself. " + problems.join("; ");
-  if (!check.citations && !check.figures) return "";
-  return `✅ Traced to the reports: ${check.figures} figures, ${check.citations} citations`;
+// Suggest questions about one company, or about all of them
+function showExamples(company) {
+  for (const button of $("companies").children) {
+    button.setAttribute("aria-pressed", button.dataset.ticker === company?.ticker);
+  }
+  if (!companies.length) return;
+  const one = company || companies[0];
+  const name = shortName(one.name), year = one.years.at(-1);
+  const questions = [
+    `What was ${name}'s total revenue in fiscal ${year}?`,
+    `What share of its fiscal ${year} net income did ${name} return through dividends and buybacks?`,
+    `What does ${name} say about competition in its fiscal ${year} report?`
+  ];
+  if (!company && companies.length > 1) {
+    const names = companies.slice(0, 3).map(c => shortName(c.name));
+    questions[2] = `Compare the revenue growth of ${names.slice(0, -1).join(", ")} and ${names.at(-1)} in their newest reports.`;
+  }
+  $("examples-title").textContent = company ? `Try a question about ${name}` : "Try one of these";
+  $("example-list").replaceChildren(...questions.map(text => {
+    const button = make("button", text, "example");
+    button.onclick = () => { $("question").value = text; $("question").focus(); };
+    return button;
+  }));
 }
 
-// When someone presses Ask: send the question, wait, show the answer
+// ---------- Asking a question ----------
+
+function showNotice(text) {
+  $("notice").textContent = text;
+  $("notice").hidden = !text;
+}
+
+// Show one part of the page: "home", "waiting" or "result"
+function showView(view) {
+  $("welcome").hidden = $("examples").hidden = view !== "home";
+  $("waiting").hidden = view !== "waiting";
+  $("result").hidden = view !== "result";
+  document.body.classList.remove("menu");
+  closeEvidence();
+  showNotice("");
+  document.querySelector("main").scrollTop = 0;
+}
+
+function showHome(company) {
+  current = null;
+  showView("home");
+  showExamples(company);
+  showEarlier();
+  $("question").focus();
+}
+
 $("form").addEventListener("submit", async event => {
   event.preventDefault();
-  $("button").disabled = true;
-  $("answer").textContent = "Reading the reports...";
-  $("searches").textContent = "";
-  $("check").textContent = "";
+  const question = $("question").value.trim();
+  if (question.length < 3 || $("ask").disabled) return;
+
+  current = null;
+  showView("waiting");
+  showEarlier();
+  const start = Date.now();
+  const showSeconds = () => $("ask").textContent = Math.round((Date.now() - start) / 1000) + " s";
+  const clock = setInterval(showSeconds, 1000);
+  $("ask").disabled = true;
+  showSeconds();
   try {
-    const response = await fetch("ask", {
-      method: "POST",
-      headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({question: $("question").value})
-    });
-    if (!response.ok) throw new Error("status " + response.status);
-    const data = await response.json();
-    $("answer").innerHTML = data.html;
-    $("check").textContent = describeCheck(data.check);
-    $("searches").textContent = "Searched: " + (data.searches
-      .map(s => `${s.ticker} ${s.fiscal_year} "${s.query}"`).join(", ") || "nothing");
-  } catch (error) {
-    $("answer").textContent = "Something went wrong. Please try again. (" + error.message + ")";
+    const data = await callApi("ask", {question});
+    const entry = {question, ...data};
+    earlier = [entry, ...earlier].slice(0, 20);
+    saveEarlier();
+    $("question").value = "";
+    showResult(entry);
+  } catch (error) {           // the question stays in the box, ready to try again
+    showView("home");
+    showNotice(error.message);
   }
-  $("button").disabled = false;
+  clearInterval(clock);
+  $("ask").disabled = false;
+  $("ask").textContent = "Ask";
 });
+
+// Enter sends the question, Shift and Enter makes a new line
+$("question").addEventListener("keydown", event => {
+  if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+    event.preventDefault();
+    $("form").requestSubmit();
+  }
+});
+
+// ---------- Showing the answer ----------
+
+function showResult(entry) {
+  current = entry;
+  showView("result");
+  showEarlier();
+  $("asked").textContent = entry.question;
+  $("answer").innerHTML = entry.html;     // the server already made this safe
+  addCitationButtons();
+  showCheck(entry.check);
+  showSteps(entry.steps);
+
+  const ids = Object.keys(entry.sources);
+  $("source-box").hidden = !ids.length;
+  $("sources").replaceChildren(...ids.map((id, i) => {
+    const button = make("button", "", "source");
+    const {company, year, section} = describeSource(id);
+    const label = make("span", `${company}, fiscal ${year}`);
+    label.append(make("small", section));
+    button.append(make("b", i + 1), label);
+    button.dataset.id = id;
+    button.onclick = () => openEvidence(id, button);
+    return button;
+  }));
+  $("asked").focus({preventScroll: true});
+  // On a wide screen there is room to show the first source straight away
+  if (ids.length && window.innerWidth > 1150) openEvidence(ids[0]);
+}
+
+// Swap each [AAPL_2026_0082] in the answer for a small numbered button
+function addCitationButtons() {
+  const ids = Object.keys(current.sources);
+  const walker = document.createTreeWalker($("answer"), NodeFilter.SHOW_TEXT);
+  const texts = [];
+  while (walker.nextNode()) texts.push(walker.currentNode);
+  for (const node of texts) {
+    // split() keeps the IDs, because the pattern is in brackets
+    const parts = node.data.split(/\[?\b([A-Z][A-Z.\-]*_\d{4}_\d+)\b\]?/);
+    if (parts.length === 1) continue;
+    node.replaceWith(...parts.map((part, i) => {
+      if (i % 2 === 0) return part;                       // ordinary text
+      const number = ids.indexOf(part) + 1;
+      if (!number) return `[${part}]`;                    // not a real source, so no button
+      const button = make("button", number, "cite");
+      button.dataset.id = part;
+      button.setAttribute("aria-label", `Show source ${number}`);
+      button.onclick = () => openEvidence(part, button);
+      return button;
+    }));
+  }
+}
+
+function count(number, word) {
+  return `${number} ${word}${number === 1 ? "" : "s"}`;
+}
+
+// Turn the fact check into one line, with the details behind it
+function showCheck(check) {
+  const problems = [];
+  if (check.bad_citations.length) problems.push("Citations not found: " + check.bad_citations.join(", ") + ".");
+  if (check.untraced_figures.length) problems.push("Figures not traced to a cited source: " + check.untraced_figures.join(", ") + ".");
+  const bad = problems.length > 0;
+  $("check").hidden = !bad && !check.citations && !check.figures;
+  $("check").className = bad ? "bad" : "";
+  $("check").open = bad;
+  $("check-title").textContent = bad ? "⚠ Check this answer yourself"
+    : `✓ Traced to the reports: ${count(check.figures, "figure")}, ${count(check.citations, "citation")}`;
+  $("check-text").textContent = bad ? problems.join(" ")
+    : "Every citation was really retrieved, and every figure is in a cited passage or a calculator result. "
+      + "This doesn't prove that it is the right figure for your question, so open the sources to be sure.";
+}
+
+// List what the agent did, in order
+function showSteps(steps) {
+  $("how").hidden = !steps.length;
+  $("how").open = false;
+  $("how-title").textContent = `How FinRAG found this: ${count(steps.length, "step")}`;
+  $("steps").replaceChildren(...steps.map(step => make("li", step.tool === "calculator"
+    ? `Worked out ${step.expression} = ${step.result}`
+    : `Searched ${step.ticker} fiscal ${step.fiscal_year} for “${step.query}”`)));
+}
+
+$("copy").onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(`${current.question}\n\n${current.answer}`);
+    $("copy").textContent = "Copied";
+  } catch {
+    $("copy").textContent = "Couldn't copy. Select the text instead.";
+  }
+  setTimeout(() => $("copy").textContent = "Copy answer", 2000);
+};
+
+// ---------- The evidence panel ----------
+
+// A passage starts with a line like "AAPL 10-K, fiscal year 2026, Item 8 Financial Statements"
+function describeSource(id) {
+  const [ticker, year] = id.split("_");
+  const company = companies.find(c => c.ticker === ticker);
+  const firstLine = current.sources[id].split("\n")[0];
+  return {company: company ? shortName(company.name) : ticker, year,
+          section: firstLine.split(", ").slice(2).join(", ") || "10-K report"};
+}
+
+function openEvidence(id, clicked) {
+  lastClicked = clicked;
+  const {company, year, section} = describeSource(id);
+  $("source-title").textContent = `${company}, fiscal ${year}`;
+  $("source-id").textContent = `${section} (${id})`;
+  const lines = current.sources[id].split("\n").slice(1);
+  $("passage").replaceChildren(...showPassage(lines));
+  markFigures(current.answer);
+
+  $("evidence").hidden = false;
+  $("evidence").scrollTop = 0;
+  document.body.classList.add("reading");
+  for (const button of document.querySelectorAll(".cite, .source")) {
+    button.classList.toggle("open", button.dataset.id === id);
+  }
+  if (clicked) $("close").focus();
+}
+
+function closeEvidence() {
+  $("evidence").hidden = true;
+  document.body.classList.remove("reading");
+  for (const button of document.querySelectorAll(".open")) button.classList.remove("open");
+  lastClicked?.focus();
+  lastClicked = null;
+}
+$("close").onclick = closeEvidence;
+document.addEventListener("keydown", event => {
+  if (event.key !== "Escape") return;
+  if (!$("evidence").hidden) closeEvidence();
+  document.body.classList.remove("menu");
+});
+
+// Turn lines into paragraphs, and lines like "Total | 2026 = 5 | 2025 = 4" into a table
+function showPassage(lines) {
+  const parts = [];
+  let table = null, columns = null;
+  for (const line of lines) {
+    if (!line.includes(" | ") || line.startsWith("Columns: ")) {
+      parts.push(make("p", line));
+      table = null;
+      continue;
+    }
+    const [label, ...cells] = line.split(" | ");
+    const pairs = cells.map(cell => cell.includes(" = ") ? cell.split(" = ") : ["", cell]);
+    const names = pairs.map(pair => pair[0]);
+    if (!table || names.join() !== columns) {     // new column names, so start a new table
+      const box = make("div", "", "scroll");
+      table = document.createElement("table");
+      box.append(table);
+      parts.push(box);
+      columns = names.join();
+      if (names.some(name => name)) addRow(table, "th", ["", ...names]);
+    }
+    addRow(table, "td", [label, ...pairs.map(pair => pair[1])]);
+  }
+  return parts;
+}
+
+function addRow(table, tag, texts) {
+  const row = document.createElement("tr");
+  row.append(...texts.map(text => make(tag, text)));
+  table.append(row);
+}
+
+// Is this number from the report the same as one in the answer?
+// $402.8 billion in the answer matches 402,836 (million) in the report.
+function isSameFigure(inReport, inAnswer) {
+  const report = Number(inReport.replaceAll(",", "")), answer = Number(inAnswer.replaceAll(",", ""));
+  if (report === answer) return true;
+  const decimals = inAnswer.split(".")[1]?.length;
+  return Boolean(decimals) && report >= 1000
+    && [1e3, 1e6].some(size => (report / size).toFixed(decimals) === answer.toFixed(decimals));
+}
+
+// Mark the figures in the passage that the answer uses, like a yellow highlighter
+function markFigures(answer) {
+  const number = /(\d[\d,]*\d(?:\.\d+)?|\d\.\d+)/;
+  const isYear = text => /^(19|20)\d\d$/.test(text);
+  const withoutIds = answer.replace(/[A-Z.\-]+_\d{4}_\d+/g, " ");
+  const figures = withoutIds.split(number).filter((text, i) => i % 2 && text.length > 2 && !isYear(text));
+  const walker = document.createTreeWalker($("passage"), NodeFilter.SHOW_TEXT);
+  const texts = [];
+  while (walker.nextNode()) texts.push(walker.currentNode);
+  for (const node of texts) {
+    node.replaceWith(...node.data.split(number).map((part, i) =>
+      i % 2 && !isYear(part) && figures.some(figure => isSameFigure(part, figure)) ? make("mark", part) : part));
+  }
+}
+
+// ---------- Earlier questions ----------
+
+function showEarlier() {
+  $("history").hidden = !earlier.length;
+  $("recent").replaceChildren(...earlier.map(entry => {
+    const button = make("button", entry.question, "row");
+    button.setAttribute("aria-pressed", entry === current);
+    button.onclick = () => showResult(entry);
+    return button;
+  }));
+}
+$("clear").onclick = () => { earlier = []; saveEarlier(); };
+$("home").onclick = () => showHome();
+$("menu").onclick = () => { document.body.classList.add("menu"); $("hide-menu").focus(); };
+$("hide-menu").onclick = () => { document.body.classList.remove("menu"); $("menu").focus(); };
+
+// ---------- Adding a company ----------
+
+function showJob(text, working = false) {
+  $("job").textContent = text;
+  $("job").hidden = !text;
+  $("bar").hidden = !working;
+}
 
 // When someone presses Find: show the matches as buttons, so they pick the right one
 $("find").addEventListener("submit", async event => {
   event.preventDefault();
   $("matches").replaceChildren();
-  $("job").textContent = "Looking...";
+  showJob("Looking...");
   try {
-    const response = await fetch("find?name=" + encodeURIComponent($("name").value));
-    if (!response.ok) throw new Error("status " + response.status);
-    const matches = await response.json();
-    $("job").textContent = matches.length ? "Which one do you mean?" : "No company found. Try its official name.";
-    for (const company of matches) {
-      const button = document.createElement("button");
-      button.textContent = `${company.name} (${company.ticker})`;
-      button.onclick = () => addCompany(company.ticker);
-      $("matches").append(button);
-    }
+    const matches = await callApi("find?name=" + encodeURIComponent($("name").value));
+    showJob(matches.length ? "Which one do you mean?" : "No company found. Try its official name.");
+    $("matches").replaceChildren(...matches.map(match => {
+      const button = make("button", match.name, "row");
+      const have = companies.some(c => c.ticker === match.ticker);
+      button.append(make("small", have ? `${match.ticker}, already added` : `${match.ticker}, add its 10-K reports`));
+      button.disabled = have;
+      button.onclick = () => addCompany(match.ticker);
+      return button;
+    }));
   } catch (error) {
-    $("job").textContent = "Something went wrong. Please try again. (" + error.message + ")";
+    showJob(error.message);
   }
 });
 
-// Start adding a company, then watch the job
 async function addCompany(ticker) {
   $("matches").replaceChildren();
   try {
-    const response = await fetch("companies", {
-      method: "POST",
-      headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({ticker: ticker})
-    });
-    const data = await response.json();
-    $("job").textContent = response.ok ? data.message : data.detail;
-    if (response.ok) watchJob();
+    const job = await callApi("companies", {ticker});
+    $("name").value = "";
+    showJob(job.message, true);
+    setTimeout(watchJob, 3000);
   } catch (error) {
-    $("job").textContent = "Something went wrong. Please try again. (" + error.message + ")";
+    showJob(error.message);
   }
 }
 
 // Every 3 seconds, ask if the job has finished
 async function watchJob() {
   try {
-    const job = await (await fetch("job")).json();
-    $("job").textContent = job.message;
-    if (job.status !== "working") return showCompanies();
-  } catch (error) {
-    $("job").textContent = "Lost contact for a moment. Trying again...";
+    const job = await callApi("job");
+    showJob(job.message, job.status === "working");
+    if (job.status !== "working") return job.status === "done" && showCompanies();
+  } catch {
+    showJob("Lost contact for a moment. Trying again...", true);
   }
   setTimeout(watchJob, 3000);
 }
 
+// ---------- Start ----------
+
+
+showEarlier();
 showCompanies();
+// If a company was still being added when the page was reloaded, keep watching it
+callApi("job").then(job => { if (job.status === "working") watchJob(); }).catch(() => {});
 </script>
 </body>
 </html>
