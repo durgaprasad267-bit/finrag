@@ -102,17 +102,19 @@
   #copy { margin-top: 12px; min-height: 44px; padding: 0 16px; border: 1px solid var(--link); border-radius: 22px; background: none; color: var(--link); }
 
   /* Right side: the evidence panel */
-  #evidence { position: relative; z-index: 1; overflow-y: auto; padding: 24px clamp(16px, 2.4vw, 32px) 48px; background: var(--card); border-left: 1px solid var(--line); }
-  #evidence header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  #evidence { position: relative; z-index: 1; overflow-y: auto; padding: 0 clamp(16px, 2.4vw, 32px) 48px; background: var(--card); border-left: 1px solid var(--line); }
+  #evidence header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; position: sticky; top: 0; z-index: 1; padding: 24px 0 10px; background: var(--card); }
   #evidence h2 { font-size: 20px; line-height: 1.25; margin: 6px 0 2px; }
   #evidence header p { margin: 0; font-size: 14px; color: var(--quiet); }
   #close { flex: none; width: 44px; height: 44px; border: 0; border-radius: 8px; background: none; font-size: 26px; line-height: 1; }
   #close:hover { background: var(--line); }
   #passage { margin-top: 18px; font-size: 16px; overflow-wrap: anywhere; }
+  #passage .context { font-size: 13px; line-height: 1.45; color: var(--quiet); }
   #passage .scroll { overflow-x: auto; margin: 14px 0; }
   #passage table { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums lining-nums; }
   #passage th, #passage td { padding: 7px 0 7px 14px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
-  #passage tr > :first-child { padding-left: 0; text-align: left; white-space: normal; overflow-wrap: normal; min-width: 130px; }
+  #passage th { white-space: normal; vertical-align: bottom; font-size: 13px; line-height: 1.3; overflow-wrap: normal; }
+  #passage tr > :first-child { padding-left: 0; text-align: left; white-space: normal; overflow-wrap: normal; min-width: 150px; }
   mark { background: var(--mark); color: #1d1d1f; padding: 1px 4px; border-radius: 3px; }
   .key { margin-top: 20px; font-size: 14px; color: var(--quiet); }
 
@@ -481,12 +483,15 @@ function openEvidence(id, clicked) {
   markFigures(current.answer);
 
   $("evidence").hidden = false;
-  $("evidence").scrollTop = 0;
   document.body.classList.add("reading");
   for (const button of document.querySelectorAll(".cite, .source")) {
     button.classList.toggle("open", button.dataset.id === id);
   }
-  if (clicked) $("close").focus();
+  // Start at the top, then scroll down only if the first yellow figure is out of sight
+  $("evidence").scrollTop = 0;
+  const figure = document.querySelector("#passage td mark") || document.querySelector("#passage mark");
+  if (figure && figure.getBoundingClientRect().bottom > window.innerHeight) figure.scrollIntoView({block: "center"});
+  if (clicked) $("close").focus({preventScroll: true});
 }
 
 function closeEvidence() {
@@ -506,14 +511,21 @@ document.addEventListener("keydown", event => {
 // Turn lines into paragraphs, and lines like "Total | 2026 = 5 | 2025 = 4" into a table
 function showPassage(lines) {
   const parts = [];
-  let table = null, columns = null;
-  for (const line of lines) {
-    if (!line.includes(" | ") || line.startsWith("Columns: ")) {
-      parts.push(make("p", line));
+  let table = null, columns = null, lastGroup = "";
+  // Page footers such as "2026 Form 10-K | 35" also have a "|", but they are not table rows
+  const isRow = line => line.includes(" | ") && !line.startsWith("Columns: ") && !line.includes("Form 10-K |");
+  // In a table passage, the first line is the text around a table: show it small, above the table
+  const isTable = lines.slice(1).some(isRow);
+  for (const [i, line] of lines.entries()) {
+    if (!isRow(line) || (isTable && i === 0)) {
+      parts.push(make("p", line, isTable && i === 0 ? "context" : ""));
       table = null;
       continue;
     }
-    const [label, ...cells] = line.split(" | ");
+    const [fullLabel, ...cells] = line.split(" | ");
+    // "Financing activities / Dividends" becomes a heading and a row
+    const cut = fullLabel.lastIndexOf(" / ");
+    const group = cut > 0 ? fullLabel.slice(0, cut) : "", label = cut > 0 ? fullLabel.slice(cut + 3) : fullLabel;
     const pairs = cells.map(cell => cell.includes(" = ") ? cell.split(" = ") : ["", cell]);
     const names = pairs.map(pair => pair[0]);
     if (!table || names.join() !== columns) {     // new column names, so start a new table
@@ -522,8 +534,14 @@ function showPassage(lines) {
       box.append(table);
       parts.push(box);
       columns = names.join();
+      lastGroup = "";
       if (names.some(name => name)) addRow(table, "th", ["", ...names]);
     }
+    if (group && group !== lastGroup) {
+      addRow(table, "th", [group]);
+      table.lastChild.firstChild.colSpan = pairs.length + 1;
+    }
+    lastGroup = group;
     addRow(table, "td", [label, ...pairs.map(pair => pair[1])]);
   }
   return parts;
