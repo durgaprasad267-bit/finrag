@@ -3,6 +3,16 @@ from finrag.retrieve.rerank import retrieve
 
 MODEL = "claude-opus-5-6"
 
+# What we send with every request to Claude
+CLAUDE = {"model": MODEL, "max_tokens": 16000, "cache_control": {"type": "ephemeral"},
+          "output_config": {"effort": "medium"},
+          "betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}
+
+def local_settings(model, thinking=False):
+    """What we send to a local model. The Claude-only extras are left out."""
+    return {"model": model, "max_tokens": 4096, "extra_body": {
+        "temperature": 0, "thinking": {"type": "enabled" if thinking else "disabled"}}}
+
 SYSTEM = """You are FinRAG, an assistant that answers questions about company 10-K reports.
 You have these reports (ticker: fiscal years):
 {reports}
@@ -49,7 +59,7 @@ def calculate(expression):
     return str(round(eval(expression), 4))
 
 def run_tool(name, args, index, reranker, reports):
-    """Run the tool Claude asked for and return its result as text."""
+    """Run the tool the model asked for and return its result as text."""
     if name == "calculator":
         return calculate(args["expression"])
     ticker, year = args["ticker"], args["fiscal_year"]
@@ -58,8 +68,8 @@ def run_tool(name, args, index, reranker, reports):
     results = retrieve(index, reranker, args["query"], k=4, ticker=ticker, fiscal_year=year)
     return "\n\n".join(f"[{c['id']}] {c['text']}" for _, c in results) or "No results."
 
-def run_agent(client, index, reranker, question, max_turns=10):
-    """Let Claude use tools until it is ready to answer. Returns (answer, steps)."""
+def run_agent(client, index, reranker, question, max_turns=10, settings=CLAUDE):
+    """Let the model use tools until it is ready to answer. Returns (answer, steps)."""
     reports = available_reports(index)
     system = SYSTEM.format(reports="\n".join(f"- {t}: {ys}" for t, ys in reports.items()))
     tools = make_tools(reports)
@@ -67,10 +77,7 @@ def run_agent(client, index, reranker, question, max_turns=10):
     steps = []
     for _ in range(max_turns):
         response = client.beta.messages.create(
-            model=MODEL, max_tokens=16000, cache_control={"type": "ephemeral"}, system=system, tools=tools,
-            output_config={"effort": "medium"},
-            betas=["server-side-fallback-2026-07-01"], fallbacks="default",
-            messages=messages)
+            system=system, tools=tools, messages=messages, **settings)
         if response.stop_reason == "refusal":
             return "The model declined to answer this question.", steps
         if response.stop_reason != "tool_use":

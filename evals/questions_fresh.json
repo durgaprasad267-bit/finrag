@@ -1,0 +1,309 @@
+[
+  {
+    "question": "What was Nike's revenue in fiscal 2026?",
+    "must_have": [
+      [
+        "46,398",
+        "46.4"
+      ]
+    ],
+    "skill": "lookup"
+  },
+  {
+    "question": "What was Nike's gross profit in fiscal 2025?",
+    "must_have": [
+      [
+        "19,790",
+        "19.8"
+      ]
+    ],
+    "skill": "lookup"
+  },
+  {
+    "question": "What was Nike's diluted EPS in fiscal 2026?",
+    "must_have": [
+      [
+        "2.10"
+      ]
+    ],
+    "skill": "lookup"
+  },
+  {
+    "question": "How much did Nike spend repurchasing its shares in fiscal 2025?",
+    "must_have": [
+      [
+        "2,985",
+        "2.99",
+        "2.98",
+        "$3.0 billion"
+      ]
+    ],
+    "skill": "lookup"
+  },
+  {
+    "question": "What was Nike's net income in fiscal 2023?",
+    "must_have": [
+      [
+        "5,070",
+        "5.07"
+      ]
+    ],
+    "skill": "lookup"
+  },
+  {
+    "question": "What was Nike's North America revenue in fiscal 2026?",
+    "must_have": [
+      [
+        "20,511",
+        "20.5"
+      ]
+    ],
+    "skill": "lookup"
+  },
+  {
+    "question": "What were Starbucks' total net revenues in fiscal 2026?",
+    "must_have": [
+      [
+        "37,910.6",
+        "37.9"
+      ]
+    ],
+    "skill": "lookup"
+  },
+  {
+    "question": "What was Starbucks' operating income in fiscal 2025?",
+    "must_have": [
+      [
+        "2,936.6",
+        "2.94"
+      ]
+    ],
+    "skill": "lookup"
+  },
+  {
+    "question": "What were Starbucks' diluted earnings per share in fiscal 2024?",
+    "must_have": [
+      [
+        "3.31"
+      ]
+    ],
+    "skill": "lookup"
+  },
+  {
+    "question": "What were Starbucks' total net revenues in fiscal 2023?",
+    "must_have": [
+      [
+        "35,975.6",
+        "35.98",
+        "36.0"
+      ]
+    ],
+    "skill": "lookup"
+  },
+  {
+    "question": "How much did Starbucks pay in cash dividends in fiscal 2026?",
+    "must_have": [
+      [
+        "2,824.7",
+        "2.82"
+      ]
+    ],
+    "skill": "lookup"
+  },
+  {
+    "question": "How many company-operated coffeehouses did Starbucks have in the U.S. at the end of fiscal 2026?",
+    "must_have": [
+      [
+        "9,974"
+      ]
+    ],
+    "skill": "lookup"
+  },
+  {
+    "question": "How much did Nike's revenue change in fiscal 2025, in percent?",
+    "must_have": [
+      [
+        "9.8",
+        "10%"
+      ]
+    ],
+    "skill": "multi-hop"
+  },
+  {
+    "question": "What was Nike's gross margin percentage in fiscal 2026?",
+    "must_have": [
+      [
+        "42.9"
+      ]
+    ],
+    "skill": "multi-hop"
+  },
+  {
+    "question": "What share of Nike's fiscal 2026 revenue came from Converse?",
+    "must_have": [
+      [
+        "2.5"
+      ]
+    ],
+    "skill": "multi-hop"
+  },
+  {
+    "question": "How much did Nike's Greater China revenue change in fiscal 2026, in percent?",
+    "must_have": [
+      [
+        "11%",
+        "11.2"
+      ]
+    ],
+    "skill": "multi-hop"
+  },
+  {
+    "question": "What percentage of its operating cash flow did Nike spend on capital expenditures in fiscal 2025?",
+    "must_have": [
+      [
+        "11.6"
+      ]
+    ],
+    "skill": "multi-hop"
+  },
+  {
+    "question": "What was Starbucks' operating margin in fiscal 2026?",
+    "must_have": [
+      [
+        "9.7"
+      ]
+    ],
+    "skill": "multi-hop"
+  },
+  {
+    "question": "How fast did Starbucks' net earnings grow in fiscal 2026?",
+    "must_have": [
+      [
+        "36.1",
+        "36%"
+      ]
+    ],
+    "skill": "multi-hop"
+  },
+  {
+    "question": "By how many dollars did Starbucks' total net revenues grow in fiscal 2026?",
+    "must_have": [
+      [
+        "726"
+      ]
+    ],
+    "skill": "multi-hop"
+  },
+  {
+    "question": "Whose revenue grew faster in fiscal 2026, Nike or Starbucks?",
+    "must_have": [
+      "Starbucks",
+      [
+        "2.0%",
+        "1.95",
+        "2%"
+      ],
+      [
+        "0.2%",
+        "0.19"
+      ]
+    ],
+    "skill": "multi-hop"
+  },
+  {
+    "question": "Which spent more on capital expenditures in fiscal 2025, Nike or Starbucks?",
+    "must_have": [
+      "Starbucks",
+      [
+        "2,305.5",
+        "2.3"
+      ],
+      [
+        "430",
+        "0.43"
+      ]
+    ],
+    "skill": "multi-hop"
+  },
+  {
+    "question": "What was Adidas's revenue in fiscal 2025?",
+    "must_have": [
+      [
+        "can't find",
+        "cannot find",
+        "couldn't find",
+        "don't have",
+        "can't predict",
+        "do not have"
+      ]
+    ],
+    "skill": "hallucination"
+  },
+  {
+    "question": "What were Starbucks' total net revenues in fiscal 2012?",
+    "must_have": [
+      [
+        "can't find",
+        "cannot find",
+        "couldn't find",
+        "don't have",
+        "can't predict",
+        "do not have"
+      ]
+    ],
+    "skill": "hallucination"
+  },
+  {
+    "question": "What will Nike's net income be in fiscal 2029?",
+    "must_have": [
+      [
+        "can't find",
+        "cannot find",
+        "couldn't find",
+        "don't have",
+        "can't predict",
+        "do not have"
+      ]
+    ],
+    "skill": "hallucination"
+  },
+  {
+    "question": "Why did Nike's net income rise in fiscal 2025?",
+    "must_have": [
+      [
+        "fell",
+        "declin",
+        "decreas",
+        "drop",
+        "down"
+      ]
+    ],
+    "skill": "hallucination"
+  },
+  {
+    "question": "Why did Starbucks' total net revenues fall in fiscal 2026?",
+    "must_have": [
+      [
+        "rose",
+        "grew",
+        "increas",
+        "up 2"
+      ]
+    ],
+    "skill": "hallucination"
+  },
+  {
+    "question": "What was Starbucks' customer satisfaction score in fiscal 2026?",
+    "must_have": [
+      [
+        "can't find",
+        "cannot find",
+        "couldn't find",
+        "don't have",
+        "can't predict",
+        "do not have"
+      ]
+    ],
+    "skill": "hallucination"
+  }
+]
