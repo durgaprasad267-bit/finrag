@@ -1,6 +1,7 @@
 # FinRAG
 
-An agentic RAG system that answers questions about company 10-K reports and cites its sources.
+An agentic RAG system that answers questions about company 10-K reports, or your own PDF, and cites its sources.
+It runs on Claude, or fully offline on an 8 GB MacBook Air with a small model I fine-tuned.
 Type a company name to add its reports, ask a question, and click any citation to read the passage behind it.
 
 ![FinRAG answering a question about Apple, with the cited cash flow statement open beside the answer](docs/screenshot.png)
@@ -12,7 +13,7 @@ with the SEC can be added by name.
 
 ```mermaid
 flowchart LR
-    Q[Question] --> A[Claude agent]
+    Q[Question] --> A[Agent: Claude or<br>the fine-tuned model]
     A -->|company, year, query| S[Hybrid search<br>embeddings + BM25]
     S --> R[Re-ranker]
     R -->|best chunks| A
@@ -27,9 +28,21 @@ flowchart LR
    tables so numbers keep their label, period and column.
 2. **Index:** makes token-sized chunks with company and year metadata, embedded with bge-small-en-v1.5.
 3. **Retrieve:** hybrid search (embeddings + BM25, joined with Reciprocal Rank Fusion) plus a cross-encoder re-ranker.
-4. **Agent:** Claude chooses the company and year, searches as often as it needs, uses a calculator, and cites its sources.
+4. **Agent:** the model chooses the company and year, searches as often as it needs, uses a calculator, and cites its sources.
 5. **Add a company:** looks up the name in the SEC's company list, then embeds only the new reports.
-6. **Protect the API credit:** a daily limit on questions and new companies, in total and per visitor.
+6. **Protect the API credit:** a daily limit on questions and new companies, in total and per visitor. The offline version has no limit.
+
+## Ask your own PDF
+
+Drop a PDF on the page and ask about it. Answers cite the page, and you can open a picture of that page to check.
+
+- **Reading:** pages with real text are read directly. Scanned pages go through OCR (RapidOCR), on the same computer.
+- **Tables:** each figure is written next to its year when a row has exactly one figure per year. If not, no year is guessed.
+- **Checks:** code compares each figure with its year, the calculator's inputs and the question's topic. If something is wrong,
+  the model gets one second try. A figure that clearly belongs to another year is never shown as the answer.
+- **Private:** the PDF lives in a temporary folder and its text only in memory. Both are wiped with the Wipe button,
+  when another PDF is added, and when FinRAG stops. The limits are 200 MB and 1,000 pages.
+- **Known limits:** text in columns on a scanned page can be mixed up, charts are not read, and the exams below did not test PDFs.
 
 ## Results with Claude
 
@@ -72,6 +85,23 @@ so these results don't show how close the fine-tuned model is to Claude on new c
 **Read the fresh exam first.** I chose the training habits after seeing the ordinary model's mistakes on the
 main exam, so the main score may flatter the fine-tuned model. No company from either exam was used in training.
 
+### On my own Mac, with no API
+
+The fine-tuned model then sat both exams again on a MacBook Air (M3, 8 GB). To save memory, Ollama kept its working notes
+in 8 bits there instead of the usual 16. One run each:
+
+| Exam | Colab T4 | MacBook Air |
+|---|---|---|
+| Fresh | 26 of 28 | **27 of 28** |
+| Main | 29 of 30 | **29 of 30** |
+| Every citation and figure traced (fresh, main) | 27 of 28, 26 of 30 | 27 of 28, 26 of 30 |
+| Average time per question (fresh, main) | about 8 s | 37 s, 30 s |
+
+- **Same quality, about four times slower.** The one extra right answer is too small a gap to call the Mac better.
+- **Slowest answer: 218 seconds.** That was the Converse question, where it ran out of steps.
+- **Memory is the real limit.** After the exams, macOS had about 10.3 GB swapped to disk. That counts every open app, not only
+  FinRAG, but it shows that 8 GB is tight. Close other big apps first.
+
 ### What the training did
 
 - **Habits, not facts:** search again with better words, open a later report for an older year,
@@ -83,14 +113,15 @@ main exam, so the main score may flatter the fine-tuned model. No company from e
 
 ### What it still gets wrong
 
-- **OpenAI losses (Microsoft):** it gave a confident wrong answer. It used the fiscal 2025 report, but the figure
-  is in the fiscal 2026 one.
-- **Starbucks coffeehouses:** it gave the North America count instead of the U.S. count. So did the ordinary model.
-- **Converse's share of Nike's revenue:** it ran out of steps. The ordinary model got this one right.
+- **OpenAI losses (Microsoft):** confidently wrong on both computers. On the Mac it said these losses "did not reduce
+  Microsoft's net income in fiscal 2025". They did: the figure is in the fiscal 2026 report, and it only read the 2025 one.
+  **The fact checker still showed a tick**, because the figure it quoted really is in the passage it cited.
+- **Converse's share of Nike's revenue:** it ran out of steps on both computers. The ordinary model got this one right.
+- **Starbucks coffeehouses:** on Colab it gave the North America count instead of the U.S. count. On the Mac it was right.
 
 ### How far to trust this
 
-- Each Qwen model sat each exam once. On 28 questions, a gap of 4 could partly be luck.
+- Each model sat each exam once on each computer. On 28 questions, a gap of 4 could partly be luck.
 - The training examples and both exams were all written for this project, so their wording is similar.
 - One fresh answer was re-marked after the exam. The ordinary model said Nike spent "$3.0 billion" on buybacks,
   which is how Nike's report words it, but the marker only accepted $2,985 million, $2.99 billion or $2.98 billion.
@@ -104,7 +135,8 @@ The Qwen answers and Claude's 15 re-checked answers are in `evals/results/`. To 
 
 Plain Python checks every answer, with no extra LLM call. Each cited chunk must have been retrieved,
 and each figure must appear in a cited chunk or a calculator result. The web page shows a tick or a warning.
-This proves that a figure is in the evidence, not that it is the right figure for the question.
+This proves that a figure is in the evidence, not that it is the right figure for the question. The OpenAI answer above
+is a real example: false, but with a tick.
 
 The exam has 30 questions in three groups: lookup (17), multi-hop (7) and hallucination (6), which covers
 missing data and false claims. In Claude's first run, all 30 answers passed this fact check too, which the marker bug
@@ -126,6 +158,19 @@ did not affect. The exam is small and self-written, so a high score doesn't mean
     export ANTHROPIC_API_KEY="..."
     python scripts/build_index.py
     python scripts/ask.py "Compare the revenue growth of Apple, Microsoft and NVIDIA in fiscal 2026."
+
+## Run it offline on a Mac
+
+The whole app can run on a laptop with no internet and no API credit: the fine-tuned model in Ollama, the search models,
+the reports and the web page. It needs Ollama, Python 3.11 or newer, and `finrag-tuned-q4.gguf` in the `models` folder.
+That file and the search index are not in this repo.
+
+    bash local/setup.sh                       # once, with internet
+    .venv/bin/python local/run.py --test      # one question in the Terminal
+    .venv/bin/python local/run.py             # the web page
+
+`local/run.py` starts its own Ollama with memory-saving settings (8-bit working notes, one question at a time) and closes it
+when you stop. Adding a company still needs the internet, and `SEC_USER_AGENT` set.
 
 ## Run it on a local model
 
@@ -177,7 +222,8 @@ Build the index first. Then run this in Python from the project folder, with `sr
 
 ## Known limits
 
-- Reads 10-K reports in HTML from SEC EDGAR only. PDFs are not supported yet.
+- Company reports are read as HTML 10-Ks from SEC EDGAR. An uploaded PDF is asked about on its own, not together with them.
+- A tick means the figures can be traced, not that the answer is true.
 - Table groups shown only by indentation can lose their heading.
 - About a quarter of table rows are kept without column labels, because the columns don't line up.
 - Each question is answered on its own, with no memory of earlier ones.
@@ -186,7 +232,7 @@ Build the index first. Then run this in Python from the project folder, with `sr
 ## Next steps
 
 - Harder exam questions, averaged over three runs
-- PDF uploads
+- An exam for PDF questions
 - Qdrant for a larger index, then Docker and hosting
 
 This is a learning project, not investment advice.

@@ -7,7 +7,7 @@ sys.path.insert(0, "src")
 from finrag.evals import is_correct, load_results
 
 EXAMS = {"main": ("evals/questions.json", ""), "fresh": ("evals/questions_fresh.json", "-fresh")}
-MODELS = ["qwen3.5-4b", "finrag-tuned"]
+MODELS = ["qwen3.5-4b", "finrag-tuned", "finrag-tuned-mac"]
 SKILLS = ["lookup", "multi-hop", "hallucination"]
 
 def score(model, exam, only_saved=False):

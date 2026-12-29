@@ -4,8 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FinRAG</title>
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <style>
   /* Colours: light-dark(light theme, dark theme) */
   :root {
@@ -48,7 +46,15 @@
   #find input::placeholder { color: var(--quiet); }
   #find button, #clear { border: 0; border-radius: 22px; padding: 0 16px; background: var(--soft); color: var(--link); min-height: 44px; }
   #clear { background: none; font-size: 14px; padding: 0 8px; text-decoration: underline; color: var(--quiet); }
-  #job { margin: 8px; font-size: 14px; }
+  #job, #pdf-text { margin: 8px; font-size: 14px; }
+  #pdf-pick { display: block; margin: 0 8px; padding: 14px 12px; border: 1px dashed var(--quiet); border-radius: 12px; text-align: center; line-height: 1.35; color: var(--link); cursor: pointer; }
+  #pdf-pick:hover, #pdf-pick.over { background: var(--soft); border-color: var(--blue); }
+  #pdf-pick:focus-within { outline: 3px solid var(--link); outline-offset: 2px; }
+  #pdf-pick small { display: block; font-size: 13px; color: var(--quiet); }
+  #pdf-pick input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  #pdf-ask { overflow-wrap: anywhere; }
+  #pdf-wipe { margin: 4px 8px; min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 22px; background: none; color: var(--warn); font-size: 14px; }
+  #page-picture { display: block; width: 100%; margin-top: 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
   .bar { height: 4px; margin: 0 8px; border-radius: 2px; overflow: hidden; background: var(--line); }
   .bar::after { content: ""; display: block; width: 35%; height: 100%; background: var(--blue); animation: slide 1.6s ease-in-out infinite alternate; }
   @keyframes slide { to { transform: translateX(186%); } }
@@ -156,6 +162,16 @@
   <div id="bar" class="bar" hidden></div>
   <div id="matches"></div>
 
+  <h2>Your PDF</h2>
+  <label id="pdf-pick">Choose a PDF, or drop it here
+    <small>Scanned pages work too</small>
+    <input id="pdf-file" type="file" accept="application/pdf,.pdf">
+  </label>
+  <p id="pdf-text" aria-live="polite" hidden></p>
+  <div id="pdf-bar" class="bar" hidden></div>
+  <button id="pdf-ask" class="row" hidden></button>
+  <button id="pdf-wipe" hidden>Wipe this PDF</button>
+
   <div id="history" hidden>
     <h2>Your questions</h2>
     <div id="recent"></div>
@@ -167,7 +183,7 @@
   <button id="menu">Companies and questions</button>
   <section id="ask-box">
   <div id="welcome">
-    <h1>Ask a company’s annual report</h1>
+    <h1 id="title">Ask a company’s annual report</h1>
     <p class="intro">Every answer shows the exact passage it came from, so you can check it yourself.</p>
   </div>
 
@@ -176,7 +192,7 @@
               placeholder="Revenue, profit, risks..."></textarea>
     <button id="ask">Ask</button>
   </form>
-  <p class="hint">Each question is answered on its own, so name the company and the year.</p>
+  <p class="hint" id="hint">Each question is answered on its own, so name the company and the year.</p>
 
   <p id="notice" role="alert" hidden></p>
   </section>
@@ -187,7 +203,7 @@
   </section>
 
   <div id="waiting" role="status" hidden>
-    <p>Searching the reports and checking the figures. This can take a minute.</p>
+    <p id="waiting-text"></p>
     <i style="width: 92%"></i><i style="width: 78%"></i><i style="width: 85%"></i><i style="width: 40%"></i>
   </div>
 
@@ -207,6 +223,7 @@
     <button id="close" aria-label="Close the source passage">×</button>
   </header>
   <div id="passage"></div>
+  <details id="page-box" hidden><summary>Show the real page</summary><img id="page-picture" alt=""></details>
   <p class="key"><mark>Yellow</mark> marks figures that also appear in the answer.</p>
 </aside>
 
@@ -255,11 +272,13 @@ function shortName(name) {
 let companies = [];     // what we can ask about
 let current = null;     // the question and answer on the screen
 let lastClicked = null; // where to put the keyboard focus back after closing the evidence
+let pdf = {status: "none"}; // the uploaded PDF, as the API describes it
+let askingPdf = false;  // true: questions go to the PDF, not to the company reports
 let earlier = [];       // earlier answers, kept in this browser so a reload doesn't lose them
 try { earlier = JSON.parse(localStorage.getItem("finrag-answers")) || []; } catch {}
 
 function saveEarlier() {
-  try { localStorage.setItem("finrag-answers", JSON.stringify(earlier)); } catch {}
+  try { localStorage.setItem("finrag-answers", JSON.stringify(earlier.filter(entry => !entry.pdf))); } catch {}   // PDF answers are never saved
   showEarlier();
 }
 
@@ -284,8 +303,16 @@ async function showCompanies() {
 
 // Suggest questions about one company, or about all of them
 function showExamples(company) {
+  $("title").textContent = askingPdf ? "Ask your PDF" : "Ask a company’s annual report";
+  $("hint").textContent = askingPdf ? `You are asking ${pdf.name}. Each question is answered on its own.`
+    : "Each question is answered on its own, so name the company and the year.";
+  $("pdf-ask").setAttribute("aria-pressed", askingPdf);
   for (const button of $("companies").children) {
     button.setAttribute("aria-pressed", button.dataset.ticker === company?.ticker);
+  }
+  if (askingPdf) {
+    return listExamples("Try one of these", ["What is this document about?",
+      "What are the most important figures in it, and on which pages?", "What risks or problems does it mention?"]);
   }
   if (!companies.length) return;
   const one = company || companies[0];
@@ -299,7 +326,11 @@ function showExamples(company) {
     const names = companies.slice(0, 3).map(c => shortName(c.name));
     questions[2] = `Compare the revenue growth of ${names.slice(0, -1).join(", ")} and ${names.at(-1)} in their newest reports.`;
   }
-  $("examples-title").textContent = company ? `Try a question about ${name}` : "Try one of these";
+  listExamples(company ? `Try a question about ${name}` : "Try one of these", questions);
+}
+
+function listExamples(title, questions) {
+  $("examples-title").textContent = title;
   $("example-list").replaceChildren(...questions.map(text => {
     const button = make("button", text, "example");
     button.onclick = () => { $("question").value = text; $("question").focus(); };
@@ -325,7 +356,8 @@ function showView(view) {
   document.querySelector("main").scrollTop = 0;
 }
 
-function showHome(company) {
+function showHome(company, usePdf = false) {
+  askingPdf = usePdf;
   current = null;
   showView("home");
   showExamples(company);
@@ -338,7 +370,9 @@ $("form").addEventListener("submit", async event => {
   const question = $("question").value.trim();
   if (question.length < 3 || $("ask").disabled) return;
 
+  const usePdf = askingPdf;
   current = null;
+  $("waiting-text").textContent = `Searching ${usePdf ? "your PDF" : "the reports"} and checking the figures. This can take a minute.`;
   showView("waiting");
   showEarlier();
   const start = Date.now();
@@ -347,8 +381,9 @@ $("form").addEventListener("submit", async event => {
   $("ask").disabled = true;
   showSeconds();
   try {
-    const data = await callApi("ask", {question});
-    const entry = {question, ...data};
+    const data = await callApi("ask", {question, pdf: usePdf});
+    if (usePdf && pdf.status !== "ready") throw new Error("The PDF was wiped, so its answer was thrown away.");
+    const entry = {question, ...data, pdf: usePdf};
     earlier = [entry, ...earlier].slice(0, 20);
     saveEarlier();
     $("question").value = "";
@@ -379,15 +414,15 @@ function showResult(entry) {
   $("asked").textContent = entry.question;
   $("answer").innerHTML = entry.html;     // the server already made this safe
   addCitationButtons();
-  showCheck(entry.check);
+  showCheck(entry.check, entry.pdf);
   showSteps(entry.steps);
 
   const ids = Object.keys(entry.sources);
   $("source-box").hidden = !ids.length;
   $("sources").replaceChildren(...ids.map((id, i) => {
     const button = make("button", "", "source");
-    const {company, year, section} = describeSource(id);
-    const label = make("span", `${company}, fiscal ${year}`);
+    const {title, section} = describeSource(id);
+    const label = make("span", title);
     label.append(make("small", section));
     button.append(make("b", i + 1), label);
     button.dataset.id = id;
@@ -427,16 +462,21 @@ function count(number, word) {
 }
 
 // Turn the fact check into one line, with the details behind it
-function showCheck(check) {
+function showCheck(check, fromPdf) {
   const problems = [];
+  if (fromPdf && !check.citations && !/can['’]t find/i.test(current.answer)) problems.push("The answer doesn't say which page it came from.");
   if (check.bad_citations.length) problems.push("Citations not found: " + check.bad_citations.join(", ") + ".");
   if (check.untraced_figures.length) problems.push("Figures not traced to a cited source: " + check.untraced_figures.join(", ") + ".");
+  if (check.invented_inputs?.length) problems.push("The calculator was given figures that no passage shows: " + check.invented_inputs.join(", ") + ".");
+  const refused = /can['’]t find/i.test(current.answer);
+  if (!refused) for (const [figure, years] of check.wrong_years || []) problems.push(`The PDF gives ${figure} for ${years.join(" and ")}, not for the year in the answer.`);
+  if (!refused && check.missing_topic?.length) problems.push("The cited passage never mentions: " + check.missing_topic.join(", ") + ". The figure may be about something else.");
   const bad = problems.length > 0;
   $("check").hidden = !bad && !check.citations && !check.figures;
   $("check").className = bad ? "bad" : "";
   $("check").open = bad;
   $("check-title").textContent = bad ? "⚠ Check this answer yourself"
-    : `✓ Traced to the reports: ${count(check.figures, "figure")}, ${count(check.citations, "citation")}`;
+    : `✓ Traced to the ${fromPdf ? "PDF" : "reports"}: ${count(check.figures, "figure")}, ${count(check.citations, "citation")}`;
   $("check-text").textContent = bad ? problems.join(" ")
     : "Every citation was really retrieved, and every figure is in a cited passage or a calculator result. "
       + "This doesn't prove that it is the right figure for your question, so open the sources to be sure.";
@@ -449,6 +489,7 @@ function showSteps(steps) {
   $("how-title").textContent = `How FinRAG found this: ${count(steps.length, "step")}`;
   $("steps").replaceChildren(...steps.map(step => make("li", step.tool === "calculator"
     ? `Worked out ${step.expression} = ${step.result}`
+    : step.tool === "search_document" ? `Searched the PDF for “${step.query}”`
     : `Searched ${step.ticker} fiscal ${step.fiscal_year} for “${step.query}”`)));
 }
 
@@ -467,20 +508,28 @@ $("copy").onclick = async () => {
 // A passage starts with a line like "AAPL 10-K, fiscal year 2026, Item 8 Financial Statements"
 function describeSource(id) {
   const [ticker, year] = id.split("_");
+  if (current.pdf) {        // PAGE_0012_0001 is on page 12
+    const page = Number(year);
+    return {title: `Page ${page}`, section: current.sources[id].split("\n")[0].replace(/, page \d+$/, ""), page};
+  }
   const company = companies.find(c => c.ticker === ticker);
   const firstLine = current.sources[id].split("\n")[0];
-  return {company: company ? shortName(company.name) : ticker, year,
+  return {title: `${company ? shortName(company.name) : ticker}, fiscal ${year}`,
           section: firstLine.split(", ").slice(2).join(", ") || "10-K report"};
 }
 
 function openEvidence(id, clicked) {
   lastClicked = clicked;
-  const {company, year, section} = describeSource(id);
-  $("source-title").textContent = `${company}, fiscal ${year}`;
+  const {title, section, page} = describeSource(id);
+  $("source-title").textContent = title;
   $("source-id").textContent = `${section} (${id})`;
   const lines = current.sources[id].split("\n").slice(1);
   $("passage").replaceChildren(...showPassage(lines));
   markFigures(current.answer);
+  $("page-box").hidden = !page;
+  if (page) $("page-picture").alt = `Page ${page} of the PDF`;
+  if (page) $("page-picture").src = "document/page/" + page;
+  else $("page-picture").removeAttribute("src");
 
   $("evidence").hidden = false;
   document.body.classList.add("reading");
@@ -647,11 +696,94 @@ async function watchJob() {
   setTimeout(watchJob, 3000);
 }
 
+// ---------- Your PDF ----------
+
+function showPdf() {
+  const {status, name, page, pages, scanned, message} = pdf;
+  const ready = status === "ready", reading = status === "reading";
+  $("pdf-pick").hidden = ready || reading;
+  $("pdf-bar").hidden = !reading;
+  $("pdf-ask").hidden = !ready;
+  $("pdf-wipe").hidden = !ready && !reading;
+  $("pdf-text").hidden = !reading && status !== "failed";
+  $("pdf-text").textContent = !reading ? message || ""
+    : !pages ? `Opening ${name}...`
+    : page < pages ? `Reading page ${page} of ${pages}${scanned ? `, ${scanned} scanned` : ""}...`
+    : "Almost ready: preparing the search...";
+  if (ready) {
+    $("pdf-ask").replaceChildren(name, make("small", count(pages, "page") + (scanned ? `, ${scanned} read with OCR` : "")));
+  }
+}
+
+async function uploadPdf(file) {
+  if (!file) return;
+  forgetPdfAnswers();
+  pdf = {status: "reading", name: file.name};
+  showPdf();
+  try {
+    const response = await fetch("document?name=" + encodeURIComponent(file.name), {method: "POST", body: file});
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.detail || "That PDF could not be uploaded.");
+    pdf = data;
+    setTimeout(watchPdf, 500);
+  } catch (error) {
+    pdf = {status: "failed", message: error instanceof TypeError ? "Can't reach FinRAG. Is its server running?" : error.message};
+  }
+  showPdf();
+}
+
+// Every second, ask how far the reading is
+async function watchPdf() {
+  if (pdf.status !== "reading") return;         // it was wiped
+  try {
+    const news = await callApi("document");
+    if (pdf.status !== "reading") return;
+    pdf = news;
+  } catch {}
+  showPdf();
+  if (pdf.status === "ready") showHome(undefined, true);
+  else if (pdf.status === "reading") setTimeout(watchPdf, 1000);
+}
+
+// Remove every answer that came from the PDF, also the one on the screen
+function forgetPdfAnswers() {
+  const showing = askingPdf || current?.pdf;
+  earlier = earlier.filter(entry => !entry.pdf);
+  if (showing && !$("ask").disabled) showHome();
+  askingPdf = false;
+  $("page-picture").removeAttribute("src");
+  showEarlier();
+}
+
+$("pdf-file").onchange = () => { uploadPdf($("pdf-file").files[0]); $("pdf-file").value = ""; };
+$("pdf-pick").ondragover = event => { event.preventDefault(); $("pdf-pick").classList.add("over"); };
+$("pdf-pick").ondragleave = () => $("pdf-pick").classList.remove("over");
+$("pdf-pick").ondrop = event => {
+  event.preventDefault();
+  $("pdf-pick").classList.remove("over");
+  uploadPdf(event.dataTransfer.files[0]);
+};
+$("pdf-ask").onclick = () => showHome(undefined, true);
+$("pdf-wipe").onclick = async () => {
+  try {
+    const response = await fetch("document", {method: "DELETE"});
+    if (!response.ok) throw new Error();
+    pdf = {status: "none"};
+    forgetPdfAnswers();
+    showPdf();
+  } catch {
+    $("pdf-text").hidden = false;
+    $("pdf-text").textContent = "The PDF was not wiped. Is the server running?";
+  }
+};
+
 // ---------- Start ----------
 
 
 showEarlier();
 showCompanies();
+// If a PDF is still open from before the page was reloaded, show it again
+callApi("document").then(data => { pdf = data; showPdf(); if (pdf.status === "reading") watchPdf(); }).catch(() => {});
 // If a company was still being added when the page was reloaded, keep watching it
 callApi("job").then(job => { if (job.status === "working") watchJob(); }).catch(() => {});
 </script>

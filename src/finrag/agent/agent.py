@@ -34,6 +34,12 @@ def available_reports(index):
         reports.setdefault(c["ticker"], set()).add(c["fiscal_year"])
     return {ticker: sorted(years) for ticker, years in sorted(reports.items())}
 
+CALCULATOR = {
+    "name": "calculator",
+    "description": "Work out a sum with + - * / and brackets, e.g. '(478834 - 416161) / 416161 * 100'.",
+    "input_schema": {"type": "object", "properties": {
+        "expression": {"type": "string"}}, "required": ["expression"]}}
+
 def make_tools(reports):
     """Build the tool menu, offering only the companies and years we have."""
     years = sorted({y for ys in reports.values() for y in ys})
@@ -45,10 +51,7 @@ def make_tools(reports):
              "ticker": {"type": "string", "enum": list(reports)},
              "fiscal_year": {"type": "integer", "enum": years}},
              "required": ["query", "ticker", "fiscal_year"]}},
-        {"name": "calculator",
-         "description": "Work out a sum with + - * / and brackets, e.g. '(478834 - 416161) / 416161 * 100'.",
-         "input_schema": {"type": "object", "properties": {
-             "expression": {"type": "string"}}, "required": ["expression"]}},
+        CALCULATOR,
     ]
 
 def calculate(expression):
@@ -69,10 +72,16 @@ def run_tool(name, args, index, reranker, reports):
     return "\n\n".join(f"[{c['id']}] {c['text']}" for _, c in results) or "No results."
 
 def run_agent(client, index, reranker, question, max_turns=10, settings=CLAUDE):
-    """Let the model use tools until it is ready to answer. Returns (answer, steps)."""
+    """Answer one question from the company reports. Returns (answer, steps)."""
     reports = available_reports(index)
     system = SYSTEM.format(reports="\n".join(f"- {t}: {ys}" for t, ys in reports.items()))
-    tools = make_tools(reports)
+    def use_tool(name, args):
+        return run_tool(name, args, index, reranker, reports)
+    return run_loop(client, system, make_tools(reports), use_tool, question, max_turns, settings)
+
+def run_loop(client, system, tools, use_tool, question, max_turns, settings, review=None):
+    """Let the model use tools until it is ready to answer. Returns (answer, steps).
+    review(answer, steps) may return a note about mistakes. The model then gets one more try."""
     messages = [{"role": "user", "content": question}]
     steps = []
     for _ in range(max_turns):
@@ -81,7 +90,13 @@ def run_agent(client, index, reranker, question, max_turns=10, settings=CLAUDE):
         if response.stop_reason == "refusal":
             return "The model declined to answer this question.", steps
         if response.stop_reason != "tool_use":
-            return "".join(b.text for b in response.content if b.type == "text"), steps
+            answer = "".join(b.text for b in response.content if b.type == "text")
+            note = review(answer, steps) if review and answer else None
+            if not note:
+                return answer, steps
+            review = None                    # only one second try, so it can never loop
+            messages += [{"role": "assistant", "content": answer}, {"role": "user", "content": note}]
+            continue
 
         messages.append({"role": "assistant", "content": response.content})
         results = []
@@ -89,7 +104,7 @@ def run_agent(client, index, reranker, question, max_turns=10, settings=CLAUDE):
             if block.type != "tool_use":
                 continue
             try:
-                output, failed = run_tool(block.name, block.input, index, reranker, reports), False
+                output, failed = use_tool(block.name, block.input), False
             except Exception as error:
                 output, failed = f"Error: {error}", True
             steps.append((block.name, block.input, output))

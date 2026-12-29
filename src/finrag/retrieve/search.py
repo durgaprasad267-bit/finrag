@@ -1,5 +1,7 @@
 import json
 import re
+from pathlib import Path
+
 import numpy as np
 from rank_bm25 import BM25Okapi
 from sentence_transformers import SentenceTransformer
@@ -16,15 +18,20 @@ def words(text):
     found = re.findall(r"[a-z0-9]+(?:[.,]\d+)*", text.lower())
     return [w for w in found if w not in STOPWORDS]
 
-def load_index(folder="data/processed"):
-    """Load the chunks, vectors, keyword index and embedding model."""
+def find_model(name):
+    """Use the copy in our models folder if there is one, or else the name, which downloads it."""
+    folder = Path("models") / name.split("/")[1]
+    return str(folder) if folder.exists() else name
+
+def load_index(folder="data/processed", model=None):
+    """Load the chunks, vectors and keyword index. Pass a loaded embedding model to use it again."""
     with open(f"{folder}/chunks.jsonl", encoding="utf-8") as f:
         chunks = [json.loads(line) for line in f]
     vectors = np.load(f"{folder}/vectors.npy")
     assert len(chunks) == len(vectors), "chunks and vectors don't match"
     return {"chunks": chunks, "vectors": vectors,
             "bm25": BM25Okapi([words(c["text"]) for c in chunks]),
-            "model": SentenceTransformer(MODEL_NAME)}
+            "model": model or SentenceTransformer(find_model(MODEL_NAME))}
 
 def top_matches(index, scores, k, filters):
     """Return the k best (score, chunk) pairs that match the filters."""

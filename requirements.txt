@@ -8,3 +8,6 @@ sentence-transformers
 fastapi
 uvicorn
 markdown-it-py
+pypdfium2
+rapidocr
+onnxruntime

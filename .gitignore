@@ -2,3 +2,7 @@ data/
 __pycache__/
 .ipynb_checkpoints/
 .env
+models/
+.venv/
+local/ollama.log
+local/short-exam.json
